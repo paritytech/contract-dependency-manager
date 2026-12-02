@@ -7,14 +7,15 @@ import { keccakCodeHash } from "./create3";
  * Frozen per-name shim blob (`contract-proxy`). Every future per-name
  * address is `create2(registry, keccak(blob ++ resolver word), keccak(name))`,
  * so rebuilding the blob moves every address the registry derives from then
- * on. Regenerate only with `bun run src/lib/scripts/freeze-proxy-artifact.ts`.
+ * on. Regenerate only with
+ * `bun run src/lib/scripts/freeze-contract-artifacts.ts contract-proxy`.
  */
 
 export const CONTRACT_PROXY_ARTIFACTS_DIR = "src/contract/proxy/artifacts";
 
 /** keccak-256 of the committed blob; the tests pin it to the manifest and the bytes. */
 export const CONTRACT_PROXY_CODE_HASH =
-    "0x7e5df2e36e06a4f78320a5fbdb4443ce4963850f5d2e2b371ea53a633c7c75ec";
+    "0x02056c921c83c187dde6ab5203db8a679ec282235771ec333ef67596efb327ea";
 
 export interface FrozenContractProxyArtifact {
     bytes: Uint8Array;

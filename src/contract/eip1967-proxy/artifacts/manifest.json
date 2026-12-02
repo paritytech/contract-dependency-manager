@@ -1,0 +1,7 @@
+{
+    "comment": "FROZEN EIP-1967 proxy artifact. A registry deploy uploads these exact bytes for the registry proxy and the resolver proxy, and a deployed proxy's code never changes. Never rebuild or replace it casually: regenerate deliberately with src/lib/scripts/freeze-contract-artifacts.ts and see src/contract/eip1967-proxy/src/main.rs.",
+    "contract-eip1967-proxy.polkavm": {
+        "codeHash": "0x2dfd2791090e36a1446c66ff4df5463319ff7bb5d785a7f77d5697b011da276a",
+        "bytes": 964
+    }
+}
