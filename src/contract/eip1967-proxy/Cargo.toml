@@ -1,0 +1,16 @@
+[package]
+name = "contract-eip1967-proxy"
+description = "EIP-1967 proxy: a stable address that delegates every call to an upgradeable implementation; fronts the CDM registry and resolver"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+contract-host = { path = "../host" }
+contract-registry-core = { path = "../core" }
+polkavm-derive.workspace = true
+
+[dev-dependencies]
+contract-host = { path = "../host", features = ["mock"] }

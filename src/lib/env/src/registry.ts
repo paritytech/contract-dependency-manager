@@ -1,10 +1,11 @@
 export type ProductSdkEnvironment = "paseo" | "devnet";
 
 const POLKADOT_REGISTRY_ADDRESS = "";
-// New-generation registry (EIP-1967 proxy via the CREATE3 factory,
-// @cdm/registry.2). Migrated from 0x7671a84f5e7b1bf704f0ad3f43a185ff3d4b303f
-// on 2026-08-05; the old registry remains on-chain but is unmaintained.
-const PASEO_REGISTRY_ADDRESS = "0xc1a73a4f93fde65b1cb1680baead248073566cb0";
+// Registry with per-name proxies and semver versions (EIP-1967 proxy via the
+// CREATE3 factory, @cdm/registry.2). It replaces
+// 0xc1a73a4f93fde65b1cb1680baead248073566cb0, which remains on-chain but is
+// unmaintained; names published there are not carried over.
+const PASEO_REGISTRY_ADDRESS = "0x4561d89e1134f970e1a4ebaff437b80dde2a4522";
 // ContractRegistry operated by the Polkadot Community Foundation on the Paseo
 // testnet Asset Hub (para 1000, EVM chain id 420420417) for its public
 // "products devnet". Community-owned, not deployed by this repo's tooling.

@@ -15,10 +15,11 @@ import { getAccount } from "@parity/cdm-utils/accounts";
 import { ALICE_SS58 } from "@parity/cdm-utils";
 import {
     ContractDeployer,
+    CONTRACTS_REGISTRY_ABI,
     CONTRACTS_REGISTRY_CRATE,
-    CONTRACTS_REGISTRY_PROXY_CRATE,
     CREATE3_FACTORY_ABI,
     predictRegistryDeploy,
+    registryArtifacts,
     deployRegistryWithProxy,
     resolveFeatures,
 } from "@parity/cdm-builder";
@@ -31,7 +32,9 @@ import { ensureAccountMapped } from "../lib/account-mapping";
 import { runDeployWithUI, spinner } from "../lib/ui";
 
 const deploy = new Command("deploy")
-    .description("Deploy and register contracts")
+    .description(
+        "Deploy and register contracts at their declared versions; already-published versions are skipped",
+    )
     .option("--assethub-url <url>", "WebSocket URL for Asset Hub chain")
     .option("--bulletin-url <url>", "WebSocket URL for Bulletin chain")
     .option("--ipfs-gateway-url <url>", "IPFS gateway URL for fetching metadata")
@@ -189,19 +192,11 @@ async function deployWithRegistry(
 async function bootstrapDeploy(rootDir: string, opts: DeployOptions): Promise<void> {
     console.log("=== CDM Bootstrap Deploy ===\n");
 
-    const implPvmPath = resolve(rootDir, `target/release/${CONTRACTS_REGISTRY_CRATE}.polkavm`);
-    const proxyPvmPath = resolve(
-        rootDir,
-        `target/release/${CONTRACTS_REGISTRY_PROXY_CRATE}.polkavm`,
-    );
-    for (const [crate, path] of [
-        [CONTRACTS_REGISTRY_CRATE, implPvmPath],
-        [CONTRACTS_REGISTRY_PROXY_CRATE, proxyPvmPath],
-    ]) {
+    const artifacts = registryArtifacts(rootDir);
+    for (const path of Object.values(artifacts)) {
         if (!existsSync(path)) {
             console.error(`ERROR: ContractRegistry not built: ${path}`);
-            console.error("Build contracts first:");
-            console.error(`  cargo pvm-contract build --manifest-path Cargo.toml -p ${crate}`);
+            console.error("Build it first: pnpm build:registry");
             process.exit(1);
         }
     }
@@ -255,7 +250,7 @@ async function bootstrapDeploy(rootDir: string, opts: DeployOptions): Promise<vo
     // The registry address is CREATE3-derived — a pure function of the
     // factory address and the registry salt, independent of any bytecode.
     const registryAddress = resolveRegistryAddress(opts);
-    const expectedRegistry = predictRegistryDeploy(deployer, rootDir, implPvmPath);
+    const expectedRegistry = predictRegistryDeploy(deployer, rootDir, artifacts);
     if (expectedRegistry.registryAddress.toLowerCase() !== registryAddress.toLowerCase()) {
         console.error(
             `ERROR: ContractRegistry bootstrap would deploy ${expectedRegistry.registryAddress}, but the selected target uses ${registryAddress}.`,
@@ -268,31 +263,38 @@ async function bootstrapDeploy(rootDir: string, opts: DeployOptions): Promise<vo
     }
 
     // Phase 1: Deploy ContractRegistry — CREATE3 factory bootstrap (if this
-    // network lacks it), the implementation blob (plain CREATE2), then the
-    // EIP-1967 proxy THROUGH the factory. The proxy address is the registry
-    // address everything else uses.
-    console.log("Deploying ContractRegistry (CREATE3 factory + implementation + proxy)...");
-    const {
-        factoryAddress,
-        implAddress,
-        proxyAddress: registryAddr,
-    } = await deployRegistryWithProxy(deployer, {
-        rootDir,
-        implPvmPath,
-        proxyPvmPath,
-        factoryContract: (address) =>
+    // network lacks it), the shim factory and the implementation (plain
+    // CREATE2), the EIP-1967 proxy THROUGH the CREATE3 factory, then the
+    // resolver pair and the per-name shim blob. The proxy address is the
+    // registry address everything else uses.
+    console.log(
+        "Deploying ContractRegistry (CREATE3 factory + implementation + proxy + resolver)...",
+    );
+    const adminContract =
+        (abi: Parameters<typeof createContractFromClient>[3]) => (address: string) =>
             createContractFromClient(
                 chainClient.raw.assetHub,
                 chainClient.descriptors.assetHub,
                 address as HexString,
-                CREATE3_FACTORY_ABI,
+                abi,
                 { defaultSigner: signer, defaultOrigin: origin },
-            ),
+            );
+    const {
+        factoryAddress,
+        implAddress,
+        proxyAddress: registryAddr,
+        resolverAddress,
+    } = await deployRegistryWithProxy(deployer, {
+        rootDir,
+        artifacts,
+        factoryContract: adminContract(CREATE3_FACTORY_ABI),
+        registryContract: adminContract(CONTRACTS_REGISTRY_ABI),
         prediction: expectedRegistry,
     });
     console.log(`  CREATE3 factory: ${factoryAddress}`);
     console.log(`  ContractRegistry implementation: ${implAddress}`);
-    console.log(`  ContractRegistry (proxy): ${registryAddr}\n`);
+    console.log(`  ContractRegistry (proxy): ${registryAddr}`);
+    console.log(`  Resolver (proxy): ${resolverAddress}\n`);
     opts.registryAddress = registryAddr;
 
     // Phase 2+3: Build and deploy all CDM contracts (reuses the existing chain client)

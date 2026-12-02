@@ -1,5 +1,5 @@
 {
-  "registry": "0xc1a73a4f93fde65b1cb1680baead248073566cb0",
+  "registry": "0x4561d89e1134f970e1a4ebaff437b80dde2a4522",
   "dependencies": {
     "@example/counter": "latest",
     "@example/counter-writer": "latest",
@@ -7,39 +7,59 @@
   },
   "contracts": {
     "@example/counter": {
-      "version": 1,
-      "address": "0x788b8508ABE100431126E04118028050dfB2E584",
+      "version": "0.1.0",
+      "address": "0x8a832c938E5634457B91a5625c11e5345B3AD4f3",
       "abi": [
         {
-          "type": "constructor",
           "inputs": [],
-          "stateMutability": "nonpayable"
-        },
-        {
-          "type": "function",
           "name": "increment",
-          "inputs": [],
           "outputs": [],
-          "stateMutability": "nonpayable"
+          "stateMutability": "nonpayable",
+          "type": "function"
         },
         {
-          "type": "function",
-          "name": "getCount",
           "inputs": [],
+          "name": "getCount",
           "outputs": [
             {
               "name": "",
               "type": "uint32"
             }
           ],
-          "stateMutability": "view"
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "InvalidCalldata",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "CalldataTooLarge",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "NoSelector",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "UnknownSelector",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "NonPayableValueReceived",
+          "type": "error"
         }
       ],
-      "metadataCid": "bafk2bzacecl5ewi6o5ny6seqk4lej5esrvmind4sfwwln4fvhxvmn3rfmzppo"
+      "metadataCid": "bafk2bzaceb4hkioipheuunphs5kexqevsvkeqcaqm4yw2adfk2g6pjewdy6ta"
     },
     "@example/counter-writer": {
-      "version": 0,
-      "address": "0x22CBce055A483BA49E1771DD193Ca6e19aBa2FFb",
+      "version": "0.1.0",
+      "address": "0x5Cbc26102A986A99a1aEeF5ebB7bafF9C4bc1CED",
       "abi": [
         {
           "type": "constructor",
@@ -64,13 +84,38 @@
           ],
           "outputs": [],
           "stateMutability": "nonpayable"
+        },
+        {
+          "type": "error",
+          "name": "InvalidCalldata",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "CalldataTooLarge",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "NoSelector",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "UnknownSelector",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "NonPayableValueReceived",
+          "inputs": []
         }
       ],
-      "metadataCid": "bafk2bzacebbqobnkru6zbp2w4xcsovzugjzksctsyk52wou3xf2wwnnktfot6"
+      "metadataCid": "bafk2bzaceaelonsvaao3ddmrvzgogicdhsg2jqafipxmagcchpkdjqz7xchrk"
     },
     "@example/counter-reader": {
-      "version": 0,
-      "address": "0xd27b0181b7b0CAF3d0C5e2473fd82DA7610eF25a",
+      "version": "0.1.0",
+      "address": "0x920F190f22e484bFF5797C78354e5BdFCBDb8a51",
       "abi": [
         {
           "type": "constructor",
@@ -88,9 +133,34 @@
             }
           ],
           "stateMutability": "view"
+        },
+        {
+          "type": "error",
+          "name": "InvalidCalldata",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "CalldataTooLarge",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "NoSelector",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "UnknownSelector",
+          "inputs": []
+        },
+        {
+          "type": "error",
+          "name": "NonPayableValueReceived",
+          "inputs": []
         }
       ],
-      "metadataCid": "bafk2bzacecya7forr7smnbezntpkn3m66nfn5pcr6fge6t6eilyy2ewelte2w"
+      "metadataCid": "bafk2bzaceb2qb6466sldvmw7crpbe2l72l5b77rtz3rc3xsu5vya5rqtmxxym"
     }
   }
 }

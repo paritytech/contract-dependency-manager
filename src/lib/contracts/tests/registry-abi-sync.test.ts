@@ -1,38 +1,38 @@
-// Drift guard for the hand-embedded contract ABIs.
+// Drift guard for the hand-embedded registry and resolver ABIs.
 //
-// `CONTRACTS_REGISTRY_ABI` / `CONTRACTS_REGISTRY_PROXY_ABI` in
-// `src/abi/registry.ts` and `CREATE3_FACTORY_ABI` in
-// `src/abi/create3-factory.ts` are hand-copied mirrors of the ABI arrays that
-// `cargo pvm-contract build` writes to `target/release/*.abi.json`. This test
-// deep-compares the constructor/function entries (name, input/output types
-// and tuple structure, stateMutability) whenever the generated artifacts
-// exist, closing the historical hand-copy desync risk. Types, structure,
-// order, and stateMutability are compared strictly; parameter/component
-// NAMES are compared case-style-insensitively (snake_case normalized to
-// camelCase) because the embedded ABI keeps the historical decode keys
-// (`isSome`) where the generated JSON says `is_some`.
+// `CONTRACTS_REGISTRY_ABI` in `src/abi/registry.ts` and `CONTRACT_RESOLVER_ABI`
+// in `src/abi/resolver.ts` are hand-copied mirrors of the ABIs forge writes
+// for `Registry.sol` and `Resolver.sol`. This test compares every entry
+// (kind, name, input/output types and tuple structure, parameter names,
+// stateMutability) whenever the artifacts exist. Names are compared
+// case-style-insensitively (snake_case normalized to camelCase): the mirrors
+// keep `version_key`-style decode keys that their consumers read. Order is
+// not compared: solc sorts its ABI, the mirrors keep reading order.
 //
-// Skips cleanly when the artifacts are absent (they require the PolkaVM
-// toolchain via `pnpm build:registry`), so plain `pnpm test` stays
-// binary-independent.
+// The artifacts require forge (`pnpm build:registry`): a local run without
+// them skips, CI (which builds them before running this file) fails instead.
 
 import { describe, test, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AbiEntry, AbiParam } from "@parity/product-sdk-contracts";
-import { CONTRACTS_REGISTRY_ABI, CONTRACTS_REGISTRY_PROXY_ABI } from "../src/abi/registry";
-import { CREATE3_FACTORY_ABI } from "../src/abi/create3-factory";
+import { CONTRACTS_REGISTRY_ABI } from "../src/abi/registry";
+import { CONTRACT_RESOLVER_ABI } from "../src/abi/resolver";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const RELEASE_DIR = resolve(__dirname, "../../../../target/release");
-const IMPL_ABI_JSON = resolve(RELEASE_DIR, "contract-registry.abi.json");
-const PROXY_ABI_JSON = resolve(RELEASE_DIR, "contract-registry-proxy.abi.json");
-const CREATE3_FACTORY_ABI_JSON = resolve(RELEASE_DIR, "create3-factory.abi.json");
+const OUT_DIR = resolve(__dirname, "../../../../src/contract/solidity/out");
+
+/**
+ * Component names the Solidity source cannot spell, mapped to the names the
+ * mirrors keep for their consumers.
+ */
+const SOLIDITY_NAMES: Record<string, string> = { addr: "address", isSealed: "sealed" };
 
 interface NormalizedParam {
     name: string;
     type: string;
+    indexed?: boolean;
     components?: NormalizedParam[];
 }
 
@@ -44,13 +44,20 @@ interface NormalizedEntry {
     outputs: NormalizedParam[];
 }
 
+type Param = AbiParam & { indexed?: boolean };
+
 /** `is_some` → `isSome`; leaves already-camelCase names untouched. */
 function toCamelCase(name: string): string {
     return name.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 }
 
-function normalizeParam(param: AbiParam): NormalizedParam {
-    const out: NormalizedParam = { name: toCamelCase(param.name ?? ""), type: param.type };
+function normalizeParam(param: Param): NormalizedParam {
+    const name = param.name ?? "";
+    const out: NormalizedParam = {
+        name: toCamelCase(SOLIDITY_NAMES[name] ?? name),
+        type: param.type,
+    };
+    if (param.indexed !== undefined) out.indexed = param.indexed;
     if (param.components) out.components = param.components.map(normalizeParam);
     return out;
 }
@@ -65,55 +72,32 @@ function normalizeEntry(entry: AbiEntry): NormalizedEntry {
     };
 }
 
-/** Constructor + function entries, normalized, in ABI order. */
-function callableEntries(abi: AbiEntry[]): NormalizedEntry[] {
-    return abi.filter((e) => e.type === "function" || e.type === "constructor").map(normalizeEntry);
+/** Every entry, normalized and in one canonical order. */
+function entries(abi: AbiEntry[]): NormalizedEntry[] {
+    const key = (entry: NormalizedEntry) =>
+        `${entry.type}:${entry.name ?? ""}(${entry.inputs.map((input) => input.type).join(",")})`;
+    return abi.map(normalizeEntry).sort((a, b) => key(a).localeCompare(key(b)));
 }
 
-function readGeneratedAbi(path: string): AbiEntry[] {
-    // The registry artifacts wrap the array in `{ "abi": [...] }`; newer
-    // cargo-pvm-contract builds (the create3 factory) emit the bare array.
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as { abi: AbiEntry[] } | AbiEntry[];
-    return Array.isArray(parsed) ? parsed : parsed.abi;
-}
+const MIRRORS: { contract: string; abi: AbiEntry[] }[] = [
+    { contract: "Registry", abi: CONTRACTS_REGISTRY_ABI },
+    { contract: "Resolver", abi: CONTRACT_RESOLVER_ABI },
+];
 
-/** Error + event entries, normalized, in ABI order. */
-function nonCallableEntries(abi: AbiEntry[]): NormalizedEntry[] {
-    return abi.filter((e) => e.type === "error" || e.type === "event").map(normalizeEntry);
-}
+for (const { contract, abi } of MIRRORS) {
+    const artifact = resolve(OUT_DIR, `${contract}.sol/${contract}.json`);
 
-describe.skipIf(!existsSync(IMPL_ABI_JSON))("registry ABI matches generated artifact", () => {
-    test("constructor/function entries are in sync", () => {
-        const generated = readGeneratedAbi(IMPL_ABI_JSON);
-        expect(callableEntries(CONTRACTS_REGISTRY_ABI)).toEqual(callableEntries(generated));
-    });
+    describe(`${contract} ABI matches forge's artifact`, () => {
+        if (!existsSync(artifact)) {
+            test.skipIf(!process.env.CI)("artifact is built", () => {
+                throw new Error(`${artifact} is missing; run pnpm build:registry`);
+            });
+            return;
+        }
 
-    test("error and event entries are in sync", () => {
-        const generated = readGeneratedAbi(IMPL_ABI_JSON);
-        expect(nonCallableEntries(CONTRACTS_REGISTRY_ABI)).toEqual(nonCallableEntries(generated));
-    });
-});
-
-describe.skipIf(!existsSync(PROXY_ABI_JSON))("proxy ABI matches generated artifact", () => {
-    test("all entries are in sync", () => {
-        const generated = readGeneratedAbi(PROXY_ABI_JSON);
-        expect(CONTRACTS_REGISTRY_PROXY_ABI.map(normalizeEntry)).toEqual(
-            generated.map(normalizeEntry),
-        );
-    });
-});
-
-describe.skipIf(!existsSync(CREATE3_FACTORY_ABI_JSON))(
-    "CREATE3 factory ABI matches generated artifact",
-    () => {
-        test("constructor/function entries are in sync", () => {
-            const generated = readGeneratedAbi(CREATE3_FACTORY_ABI_JSON);
-            expect(callableEntries(CREATE3_FACTORY_ABI)).toEqual(callableEntries(generated));
+        test("every entry is in sync", () => {
+            const built = (JSON.parse(readFileSync(artifact, "utf8")) as { abi: AbiEntry[] }).abi;
+            expect(entries(abi)).toEqual(entries(built));
         });
-
-        test("error and event entries are in sync", () => {
-            const generated = readGeneratedAbi(CREATE3_FACTORY_ABI_JSON);
-            expect(nonCallableEntries(CREATE3_FACTORY_ABI)).toEqual(nonCallableEntries(generated));
-        });
-    },
-);
+    });
+}

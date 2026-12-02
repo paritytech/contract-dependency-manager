@@ -24,10 +24,9 @@ cdm.local.json
 
 .DS_Store
 
-# Frozen CREATE3 artifacts are committed on purpose: their exact bytes are
-# part of every CREATE3-derived address (see src/contract/create3/).
+# Frozen contract blobs are committed on purpose: they are the exact bytes a
+# deploy uploads, and addresses derive from them.
 !src/contract/create3/artifacts/*.polkavm
-
-# Working registry-migration snapshots (the deploy script writes timestamped
-# copies under dist/; the migrations export CLI defaults to this path)
-src/migrations/registry-migration*.json
+!src/contract/eip1967-proxy/artifacts/*.polkavm
+!src/contract/proxy/artifacts/*.polkavm
+!src/contract/shim-factory/artifacts/*.polkavm

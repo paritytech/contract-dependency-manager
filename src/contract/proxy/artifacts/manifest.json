@@ -1,0 +1,7 @@
+{
+    "comment": "FROZEN per-name shim artifact. The registry CREATE2-instantiates one shim per contract name from this blob's code hash (salt = keccak256(name), constructor input = the resolver address, deployer = the registry proxy), so these exact bytes are part of every FUTURE per-name address. Never rebuild or replace casually — regenerate deliberately with src/lib/scripts/freeze-contract-artifacts.ts and see src/contract/proxy/src/main.rs.",
+    "contract-proxy.polkavm": {
+        "codeHash": "0x02056c921c83c187dde6ab5203db8a679ec282235771ec333ef67596efb327ea",
+        "bytes": 4482
+    }
+}

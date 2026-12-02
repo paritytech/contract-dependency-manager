@@ -1,21 +1,19 @@
 {
-  "registry": "0xc1a73a4f93fde65b1cb1680baead248073566cb0",
+  "registry": "0x4561d89e1134f970e1a4ebaff437b80dde2a4522",
   "dependencies": {
     "@example/instagram": "latest"
   },
   "contracts": {
     "@example/instagram": {
-      "version": 1,
-      "address": "0x6469272A4c5b91cA3c8317410576795fBC78D73A",
+      "version": "0.2.0",
+      "address": "0x101A927E5f6B3f78844dBd3fef18A64Ab1E93043",
       "abi": [
         {
-          "type": "constructor",
           "inputs": [],
-          "stateMutability": "nonpayable"
+          "stateMutability": "nonpayable",
+          "type": "constructor"
         },
         {
-          "type": "function",
-          "name": "createPost",
           "inputs": [
             {
               "name": "description",
@@ -26,48 +24,47 @@
               "type": "string"
             }
           ],
+          "name": "createPost",
           "outputs": [
             {
               "name": "",
               "type": "uint64"
             }
           ],
-          "stateMutability": "view"
+          "stateMutability": "nonpayable",
+          "type": "function"
         },
         {
-          "type": "function",
+          "inputs": [
+            {
+              "name": "user",
+              "type": "address"
+            }
+          ],
           "name": "getPostCount",
-          "inputs": [
-            {
-              "name": "user",
-              "type": "bytes20"
-            }
-          ],
           "outputs": [
             {
               "name": "",
               "type": "uint64"
             }
           ],
-          "stateMutability": "view"
+          "stateMutability": "view",
+          "type": "function"
         },
         {
-          "type": "function",
-          "name": "getPost",
           "inputs": [
             {
               "name": "user",
-              "type": "bytes20"
+              "type": "address"
             },
             {
               "name": "index",
               "type": "uint64"
             }
           ],
+          "name": "getPost",
           "outputs": [
             {
-              "name": "",
-              "type": "tuple",
               "components": [
                 {
                   "name": "description",
@@ -81,42 +78,80 @@
                   "name": "timestamp",
                   "type": "uint64"
                 }
-              ]
+              ],
+              "name": "",
+              "type": "tuple"
             }
           ],
-          "stateMutability": "view"
+          "stateMutability": "view",
+          "type": "function"
         },
         {
-          "type": "function",
-          "name": "getUserCount",
           "inputs": [],
+          "name": "getUserCount",
           "outputs": [
             {
               "name": "",
               "type": "uint64"
             }
           ],
-          "stateMutability": "view"
+          "stateMutability": "view",
+          "type": "function"
         },
         {
-          "type": "function",
-          "name": "getUserAt",
           "inputs": [
             {
               "name": "index",
               "type": "uint64"
             }
           ],
+          "name": "getUserAt",
           "outputs": [
             {
               "name": "",
-              "type": "bytes20"
+              "type": "address"
             }
           ],
-          "stateMutability": "view"
+          "stateMutability": "view",
+          "type": "function"
+        },
+        {
+          "inputs": [],
+          "name": "PostNotFound",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "UserNotFound",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "InvalidCalldata",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "CalldataTooLarge",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "NoSelector",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "UnknownSelector",
+          "type": "error"
+        },
+        {
+          "inputs": [],
+          "name": "NonPayableValueReceived",
+          "type": "error"
         }
       ],
-      "metadataCid": "bafk2bzacebnoogpudglgs4r5yg3lf3ui6wyxv5ci4mt5rqidf6t55glpajpvs"
+      "metadataCid": "bafk2bzacedcuyki73rbz5fjqoigh6hazifiqhtofb5uzdo6woxoiq2zdm2vrc"
     }
   }
 }
