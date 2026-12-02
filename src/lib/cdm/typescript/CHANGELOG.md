@@ -1,5 +1,12 @@
 # @dotdm/cdm
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [c168de6]
+  - @parity/cdm-builder@6.0.2
+
 ## 0.7.1
 
 ### Patch Changes

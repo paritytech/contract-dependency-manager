@@ -1,5 +1,11 @@
 # @dotdm/contracts
 
+## 6.0.2
+
+### Patch Changes
+
+- c168de6: Read `Revive.AccountInfoOf` without the typed descriptors, so deploys work on a runtime whose account type has a variant the descriptors do not know (EIP-7702 delegated accounts). `contractCodeHash(client, address)` is exported.
+
 ## 6.0.1
 
 ### Patch Changes
