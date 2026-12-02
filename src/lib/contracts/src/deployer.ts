@@ -228,6 +228,25 @@ export interface Metadata {
  * upload (`extractTransaction` from `@parity/product-sdk-tx` targets ink-SDK-shaped
  * dry-run results, which is a different path).
  */
+/**
+ * The code hash of the contract at `address`, or null when no contract is
+ * there. Read without the typed descriptors: runtimes differ in the account
+ * types this entry can hold, and polkadot-api rejects a typed read against a
+ * runtime whose type it does not know.
+ */
+export async function contractCodeHash(
+    client: PolkadotClient,
+    address: string,
+): Promise<SizedHex<32> | null> {
+    const info = (await client
+        .getUnsafeApi()
+        .query.Revive.AccountInfoOf.getValue(address, { at: "best" })) as
+        | { account_type: { type: string; value?: { code_hash: SizedHex<32> } } }
+        | undefined;
+    const account = info?.account_type;
+    return account?.type === "Contract" && account.value ? account.value.code_hash : null;
+}
+
 export class ContractDeployer {
     public signer: ReturnType<typeof prepareSigner>;
     public origin: string;
@@ -377,10 +396,8 @@ export class ContractDeployer {
      */
     async getOnChainCode(address: string): Promise<Uint8Array | null> {
         try {
-            const addr = address as SizedHex<20>;
-            const info = await this.api.query.Revive.AccountInfoOf.getValue(addr, { at: "best" });
-            if (!info || info.account_type.type !== "Contract") return null;
-            const codeHash = info.account_type.value.code_hash;
+            const codeHash = await contractCodeHash(this.client, address);
+            if (!codeHash) return null;
             const pristine = await this.api.query.Revive.PristineCode.getValue(codeHash, {
                 at: "best",
             });
@@ -839,6 +856,39 @@ export class ContractDeployer {
 
 if (import.meta.vitest) {
     const { describe, test, expect } = import.meta.vitest;
+
+    describe("contractCodeHash", () => {
+        const ADDRESS = "0x1111111111111111111111111111111111111111";
+        const CODE_HASH = `0x${"ab".repeat(32)}`;
+        const clientHolding = (info: unknown) =>
+            ({
+                getUnsafeApi: () => ({
+                    query: { Revive: { AccountInfoOf: { getValue: async () => info } } },
+                }),
+            }) as unknown as PolkadotClient;
+
+        test("is the code hash of a contract account", async () => {
+            const info = {
+                account_type: { type: "Contract", value: { code_hash: CODE_HASH } },
+                dust: 0,
+            };
+            expect(await contractCodeHash(clientHolding(info), ADDRESS)).toBe(CODE_HASH);
+        });
+
+        test("is null for an account of any other type and for no account", async () => {
+            const delegated = {
+                type: "DelegatedEOA",
+                value: { delegate_target: ADDRESS, contract_info: { code_hash: CODE_HASH } },
+            };
+            for (const info of [
+                { account_type: { type: "EOA" }, dust: 0 },
+                { account_type: delegated, dust: 0 },
+                undefined,
+            ]) {
+                expect(await contractCodeHash(clientHolding(info), ADDRESS)).toBeNull();
+            }
+        });
+    });
 
     describe("computeDeploySalt", () => {
         test("preserves package-only salt when version is omitted", () => {

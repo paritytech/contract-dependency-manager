@@ -40,6 +40,7 @@ import {
     CONTRACTS_REGISTRY_CRATE,
     CONTRACTS_REGISTRY_PROXY_CRATE,
     CREATE3_FACTORY_ABI,
+    contractCodeHash,
     predictRegistryDeploy,
     deployRegistryWithProxy,
 } from "@parity/cdm-builder";
@@ -245,12 +246,12 @@ async function finishWithRegistry(address: string, alreadyDeployed: boolean): Pr
     }
 }
 
+async function isContract(address: string): Promise<boolean> {
+    return (await contractCodeHash(chainClient.raw.assetHub, address)) !== null;
+}
+
 if (selectedRegistryAddress) {
-    const info = await chainClient.assetHub.query.Revive.AccountInfoOf.getValue(
-        selectedRegistryAddress as `0x${string}`,
-        { at: "best" },
-    );
-    if (info?.account_type.type === "Contract") {
+    if (await isContract(selectedRegistryAddress)) {
         if (expected.registryAddress.toLowerCase() === selectedRegistryAddress.toLowerCase()) {
             console.log(`ContractRegistry already deployed at ${selectedRegistryAddress}`);
             await finishWithRegistry(selectedRegistryAddress, true);
@@ -274,11 +275,7 @@ if (
     process.exit(1);
 }
 
-const expectedInfo = await chainClient.assetHub.query.Revive.AccountInfoOf.getValue(
-    expected.registryAddress as `0x${string}`,
-    { at: "best" },
-);
-if (expectedInfo?.account_type.type === "Contract") {
+if (await isContract(expected.registryAddress)) {
     console.log(`ContractRegistry already deployed at ${expected.registryAddress}`);
     await finishWithRegistry(expected.registryAddress, true);
     process.exit(0);
