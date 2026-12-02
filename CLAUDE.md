@@ -102,7 +102,7 @@ pnpm deploy:registry -- --name local  # bun run src/lib/scripts/deploy-registry.
 
 # Testing
 pnpm test                     # vitest + test:macro + test:rust
-pnpm test:e2e                 # end-to-end tests (requires a running local PPN: `npm install -g @parity/ppn && ppn start --ephemeral` — see src/lib/contracts/tests/e2e/harness.ts)
+pnpm test:e2e                 # end-to-end tests (requires a running local PPN: `npm install -g @parity/ppn && ppn start --ephemeral`, with `PPN_RELEASES` set as in the E2E job of `.github/workflows/test.yml` so the chain runs live Paseo's Asset Hub runtime — see src/lib/contracts/tests/e2e/harness.ts)
 pnpm test:macro               # Compile cdm::import! consumer to PolkaVM
 pnpm test:rust                # Host-side Rust unit tests
 
