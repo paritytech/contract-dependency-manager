@@ -15,17 +15,11 @@ pnpm install
 
 ## 2. Install Registry Build Tooling
 
-The on-chain contracts need two tools. The PolkaVM contracts (EIP-1967 proxy, shim factory, per-name shim) are Rust, compiled and linked with the mainline `cargo-pvm-contract`:
-
-```bash
-cargo install --force --locked \
-  --git https://github.com/paritytech/cargo-pvm-contract.git \
-  cargo-pvm-contract
-```
+The PolkaVM contracts (EIP-1967 proxy, shim factory, per-name shim, CREATE3 factory and child) are Rust, and a deploy uploads their frozen blobs, committed under `src/contract/*/artifacts/`. They need no build.
 
 The registry and resolver implementations are Solidity compiled to EVM bytecode with `forge` from upstream Foundry (stable release), which fetches solc 0.8.34 on its first build. `forge` must be on `PATH`.
 
-`pnpm build:registry` then builds the blobs `target/release/contract-eip1967-proxy.polkavm`, `target/release/contract-shim-factory.polkavm`, and `target/release/contract-proxy.polkavm`, and runs `forge build`, which writes `src/contract/solidity/out/Registry.sol/Registry.json` and `src/contract/solidity/out/Resolver.sol/Resolver.json`. The deploy takes the per-name shim from the frozen artifact under `src/contract/proxy/artifacts/`, not from this build.
+`pnpm build:registry` runs `forge build`, which writes `src/contract/solidity/out/Registry.sol/Registry.json` and `src/contract/solidity/out/Resolver.sol/Resolver.json`.
 
 ## 3. Deploy Registry
 

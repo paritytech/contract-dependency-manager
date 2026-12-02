@@ -1,0 +1,7 @@
+{
+    "comment": "FROZEN shim factory artifact. A registry deploy uploads these exact bytes, and the shim factory's address, which the registry implementation takes as its constructor argument, derives from them. Never rebuild or replace it casually: regenerate deliberately with src/lib/scripts/freeze-contract-artifacts.ts and see src/contract/shim-factory/src/main.rs.",
+    "contract-shim-factory.polkavm": {
+        "codeHash": "0x36aa40534a54f6d7063613fa99913616d2de52df7fce7dd0b5c7a7d84b4a64ab",
+        "bytes": 1457
+    }
+}

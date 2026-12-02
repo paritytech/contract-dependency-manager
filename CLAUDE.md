@@ -53,9 +53,9 @@ src/
     scripts/                   # @parity/cdm-scripts — Standalone bun scripts
       embed-templates.ts       #   Generate src/apps/cli/src/generated/templates.ts
       deploy-registry.ts       #   Deploy registry on-chain
-      build-registry.sh        #   Build the EIP-1967 proxy, shim factory and shim (mainline cargo-pvm-contract) and the registry + resolver (forge)
-      freeze-proxy-artifact.ts #   Rebuild and re-freeze the per-name shim blob
-      freeze-create3-artifacts.ts  # Rebuild and re-freeze the CREATE3 factory and child blobs
+      build-contract-blob.sh   #   Build one Rust contract into its PolkaVM blob (pinned rustc, then contract-link)
+      check-contract-artifacts.sh  # Rebuild every frozen blob and compare it with the committed bytes
+      freeze-contract-artifacts.ts # Rebuild and re-freeze the named Rust contract blobs
     cdm/
       rust/                    # cdm crate — re-exports cdm::import!() macro
       rust-macros/             # cdm-macros — Proc-macro crate, provides cdm::import!()
@@ -71,6 +71,7 @@ src/
     shim-factory/              # contract-shim-factory — instantiates a name's shim when the registry delegate-calls it
     eip1967-proxy/             # contract-eip1967-proxy — stable address in front of the registry and the resolver
     create3/                   # create3-factory + create3-child — the frozen CREATE3 pair (see its README.md)
+    link/                      # contract-link — build tool: turns a Rust contract's ELF into its PolkaVM blob with the PolkaVM linker
   templates/                   # Scaffolding templates (shared-counter, instagram)
   stubs/                       # Stub packages (react-devtools-core)
 ```
@@ -93,6 +94,7 @@ src/
 | `contract-shim-factory` | `src/contract/shim-factory` | Shim factory — instantiates a PolkaVM contract by code hash for whoever delegate-calls it; the registry uses it to create each name's shim |
 | `contract-eip1967-proxy` | `src/contract/eip1967-proxy` | EIP-1967 proxy — the stable address in front of the registry and the resolver |
 | `create3-factory`, `create3-child` | `src/contract/create3/factory`, `src/contract/create3/child` | CREATE3 pair (frozen) — deploys a contract at an address that depends only on (factory, salt) |
+| `contract-link` | `src/contract/link` | Build tool, never deployed — turns the RISC-V ELF cargo builds for a Rust contract into its PolkaVM blob with `polkavm-linker` (exact version pinned) |
 | `cdm` | `src/lib/cdm/rust` | CDM crate — re-exports cdm::import!() macro |
 | `cdm-macros` | `src/lib/cdm/rust-macros` | Proc-macro crate — cdm::import!() resolves ABI from cdm.json |
 
@@ -109,7 +111,7 @@ bun run src/apps/cli/src/cli.ts  # Run CLI directly
 # Building
 pnpm build                    # build:ts + build:registry
 pnpm build:ts                 # turbo build (all TS workspace packages)
-pnpm build:registry           # src/lib/scripts/build-registry.sh: EIP-1967 proxy, shim factory and shim with mainline cargo-pvm-contract, then forge build for the registry and resolver
+pnpm build:registry           # forge build for the registry and resolver (the Rust contracts are frozen blobs and need no build)
 pnpm build:template           # Build shared-counter template contracts
 pnpm compile:cli              # build:ts + embed:templates + compile CLI to dist/cdm
 pnpm compile:all              # Cross-compile (darwin-arm64, darwin-x64, linux-x64, linux-arm64)
@@ -120,11 +122,12 @@ pnpm embed:templates          # bun run src/lib/scripts/embed-templates.ts
 pnpm deploy:registry -- --name local  # bun run src/lib/scripts/deploy-registry.ts
 
 # Testing
-pnpm test                     # vitest + test:macro + test:rust + test:sol
+pnpm test                     # vitest + test:macro + test:rust + test:sol + test:artifacts
 pnpm test:e2e                 # end-to-end tests (requires a running local PPN: `npm install -g @parity/ppn && ppn start --ephemeral` — see src/lib/contracts/tests/e2e/harness.ts)
 pnpm test:macro               # Compile cdm::import! consumer to PolkaVM
 pnpm test:rust                # Host-side Rust unit tests
 pnpm test:sol                 # forge test for the registry and resolver (src/contract/solidity)
+pnpm test:artifacts           # Rebuild every frozen Rust contract blob and compare it with the committed bytes
 
 # Full gate
 pnpm check                    # embed:templates + format:check + typecheck + build + test
@@ -181,7 +184,7 @@ React 19 + Vite + React Router DOM (HashRouter). Uses product-sdk descriptors an
 
 ## On-Chain Contracts
 
-Two toolchains, both required. The Rust contracts target PolkaVM (`riscv64emac-unknown-none-polkavm`) via `.cargo/config.toml` and need `cargo-pvm-contract` for building. Cannot `cargo check --workspace` without the PolkaVM target toolchain — use `cargo pvm-contract build` instead. The root `Cargo.toml` release profile optimizes for size (`opt-level = "s"`, fat LTO, one codegen unit): every byte of a contract blob is loaded and proven on each call. The Solidity contracts are a Foundry project at `src/contract/solidity/` (`foundry.toml` pins solc 0.8.34 and appends no metadata hash, so identical source gives byte-identical output) and need `forge`: `pnpm build:registry`, `pnpm test`, `pnpm format` and `pnpm format:check` all call it.
+Two toolchains, both required. The Rust contracts target PolkaVM (`riscv64emac-unknown-none-polkavm`) via `.cargo/config.toml` and are built without `cargo-pvm-contract`: `src/lib/scripts/build-contract-blob.sh <crate> <output>` compiles the crate to a RISC-V ELF with a pinned rustc (it installs that toolchain through rustup when missing) and `contract-link` turns the ELF into the blob with a pinned `polkavm-linker`. The two crates compiled into a blob, `pallet-revive-uapi` and `polkavm-derive`, are pinned to exact versions in the root `Cargo.toml` (no `Cargo.lock` is committed), so the same source gives the same bytes. Cannot `cargo check --workspace`: the default target is PolkaVM, and host crates need an explicit `--target`. The root `Cargo.toml` release profile optimizes for size (`opt-level = "s"`, fat LTO, one codegen unit): every byte of a contract blob is loaded and proven on each call. The Solidity contracts are a Foundry project at `src/contract/solidity/` (`foundry.toml` pins solc 0.8.34 and appends no metadata hash, so identical source gives byte-identical output) and need `forge`: `pnpm build:registry`, `pnpm test`, `pnpm format` and `pnpm format:check` all call it.
 
 The ContractRegistry stores name → semver-versioned history (version keys pack `major<<64|minor<<32|patch` into u128; major is capped at 2^31 − 1 so a key fits 95 bits of the shim's state word) and metadata URIs on-chain, and creates the per-name shims. The upgradeable contracts — the registry and the resolver — are Solidity compiled to EVM bytecode. The contracts that are deployed once and stay — the per-name shim, the EIP-1967 proxy, the CREATE3 factory and child — are Rust on PolkaVM, and so is the shim factory. The Rust contracts are written against `contract-host`, not the pvm-contract-sdk: they enable its `mock` feature from dev-dependencies only, so the SDK is a test-only dependency and none of its code is in a blob.
 
@@ -194,9 +197,9 @@ The ContractRegistry stores name → semver-versioned history (version keys pack
 - `src/contract/host/` — `contract-host`, what the Rust contracts are written against: the `Host` trait over the pallet-revive host functions (`pallet-revive-uapi`), `Chain` (its on-chain implementation) and the panic handler every blob needs, the `abi` helpers for reading calldata by hand, and the `mock` feature, which implements `Host` for the pvm-contract-sdk `MockHost`.
 - `src/contract/core/` — `contract-registry-core`, host-independent logic shared by the Rust contracts (the EIP-1967 implementation and admin slot constants, versioned-call wire format, the shim's slot and meta selectors, the `resolve` request/response layout) unit-tested with plain `cargo test`.
 
-Registry deploys and upgrades (`src/lib/contracts/src/registry-deploy.ts`; its header comment is the exact sequence) find their build outputs through `registryArtifacts(rootDir)`: forge's artifacts for the registry and the resolver, whose EVM creation code goes on-chain by plain CREATE2, and the EIP-1967 proxy and shim factory blobs under `target/release/`. The shim factory is deployed before the registry implementation, which takes its address as constructor argument.
+Registry deploys and upgrades (`src/lib/contracts/src/registry-deploy.ts`; its header comment is the exact sequence) find their build outputs through `registryArtifacts(rootDir)`: forge's artifacts for the registry and the resolver, whose EVM creation code goes on-chain by plain CREATE2, and the frozen EIP-1967 proxy and shim factory blobs. The shim factory is deployed before the registry implementation, which takes its address as constructor argument.
 
-The shim blob (`src/contract/proxy/artifacts/`) and the two CREATE3 blobs (`src/contract/create3/artifacts/`) are frozen: committed, hash-pinned by the `manifest.json` beside them, and the bytes a deploy uploads. A regenerated blob has a new code hash, and every address derived from it moves. Regenerate one only with `src/lib/scripts/freeze-proxy-artifact.ts` or `src/lib/scripts/freeze-create3-artifacts.ts`, then update the hash constants by hand: `CONTRACT_PROXY_CODE_HASH` (`src/lib/contracts/src/proxy-artifacts.ts`) and `SHIM_CODE_HASH` (`Registry.sol`) for the shim, `CREATE3_CHILD_CODE_HASH` and `CREATE3_FACTORY_CODE_HASH` (`src/lib/contracts/src/create3.ts`) for the CREATE3 pair.
+Every Rust contract blob is frozen: the shim (`src/contract/proxy/artifacts/`), the two CREATE3 blobs (`src/contract/create3/artifacts/`), the EIP-1967 proxy (`src/contract/eip1967-proxy/artifacts/`) and the shim factory (`src/contract/shim-factory/artifacts/`). Frozen means committed, hash-pinned by the `manifest.json` beside it, and the bytes a deploy uploads; `pnpm test:artifacts` (and CI) rebuilds each from source and fails when the bytes differ. A regenerated blob has a new code hash, and every address derived from it moves. Regenerate one only with `bun run src/lib/scripts/freeze-contract-artifacts.ts <crate>`, then update the hash constants by hand: `CONTRACT_PROXY_CODE_HASH` (`src/lib/contracts/src/proxy-artifacts.ts`) and `SHIM_CODE_HASH` (`Registry.sol`) for the shim, `CREATE3_CHILD_CODE_HASH` and `CREATE3_FACTORY_CODE_HASH` (`src/lib/contracts/src/create3.ts`) for the CREATE3 pair.
 
 Admin/upgrade state (admin, implementation, frozen) lives at fixed EIP-1967-style slots, and everything else the registry and the resolver store sits in one ERC-7201 struct each (`cdm.registry.v1`, `cdm.resolver.v1`); an upgraded implementation reads the same keys again, and `test/Storage.t.sol` pins every key a first publish writes. The shim's own slot sits at `keccak256(label) - 1` too, so user contracts behind it keep plain auto-numbered slots and need no slot attributes at all. The Rust contracts' unit tests run on the host via `MockHost` and are included in `pnpm test:rust`; the Solidity contracts' tests run under forge (`pnpm test:sol`), with Solidity doubles standing in for the shim and the shim factory, which are PolkaVM contracts forge cannot run. The dispatch-level tests at the end of `src/contract/solidity/test/Registry.t.sol` lock the `getAddress(string)` selector + 64-byte return layout that `pvm-cdm-macros` hardcodes, and `Registry.t.sol` and `Resolver.t.sol` compare the registry→resolver/shim calldata, the `resolve` request and its answer as raw bytes — do not change those wire formats without updating every side. A call to the registry or the resolver with an unknown selector or calldata that does not decode reverts with empty data.
 

@@ -51,6 +51,10 @@ jobs:
             - name: Run host-side tests
               run: |
                   cargo test -p cdm-macros -p pvm-cdm -p pvm-cdm-macros -p contract-registry-core -p contract-host -p contract-eip1967-proxy -p contract-shim-factory -p contract-proxy -p create3-factory -p create3-child --target "$(rustc -vV | sed -n 's/^host: //p')"
+            # Same command as local `pnpm test:artifacts`. The script installs
+            # the compiler version it pins.
+            - name: Check frozen contract blobs against their source
+              run: src/lib/scripts/check-contract-artifacts.sh
 
     templates:
         name: Templates
@@ -154,8 +158,9 @@ jobs:
                   node-version: "24"
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
-            # Registry contracts build with build-std against the PolkaVM JSON
-            # target (see .cargo/config.toml), which needs nightly + rust-src.
+            # The fixture and template contracts the suite builds use build-std
+            # against the PolkaVM JSON target (see .cargo/config.toml), which
+            # needs nightly + rust-src.
             - uses: dtolnay/rust-toolchain@nightly
               with:
                   components: rust-src

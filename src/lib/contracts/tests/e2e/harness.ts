@@ -44,12 +44,11 @@ const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // src/lib/contracts/tests/e2e -> repo root is 5 levels up
 const ROOT_DIR = resolve(__dirname, "../../../../..");
-// Keep these aligned with `registryArtifacts` in `registry-deploy.ts`.
+// What `pnpm build:registry` writes. Keep these aligned with
+// `registryArtifacts` in `registry-deploy.ts`.
 const REGISTRY_ARTIFACTS = [
     "src/contract/solidity/out/Registry.sol/Registry.json",
     "src/contract/solidity/out/Resolver.sol/Resolver.json",
-    "target/release/contract-eip1967-proxy.polkavm",
-    "target/release/contract-shim-factory.polkavm",
 ].map((path) => resolve(ROOT_DIR, path));
 
 /** The shared-counter template's counter blob — a real, callable implementation

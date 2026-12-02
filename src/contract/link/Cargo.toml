@@ -1,0 +1,12 @@
+[package]
+name = "contract-link"
+description = "Turns the RISC-V ELF of one of CDM's Rust contracts into its PolkaVM blob"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# Exact: the linker version decides the bytes of every blob.
+polkavm-linker = "=0.35.0"

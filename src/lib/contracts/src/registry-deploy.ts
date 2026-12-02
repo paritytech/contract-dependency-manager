@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
-import { dirname, resolve } from "path";
+import { basename, dirname, resolve } from "path";
 import { fileURLToPath } from "url";
 import {
     CONTRACTS_REGISTRY_IMPL_PACKAGE,
@@ -20,6 +20,7 @@ import {
 } from "./deployer";
 import {
     eoaH160FromPublicKey,
+    keccakCodeHash,
     loadCreate3ChildArtifact,
     loadCreate3FactoryArtifact,
     predictCreate3Address,
@@ -34,15 +35,16 @@ import { extractFoundryBytecode, hexToBytes } from "./solidity";
  * 1. CREATE3 factory (frozen artifact) — plain CREATE2 from the operator's
  *    EOA with the committed child code hash as constructor arg and the
  *    `CREATE3_FACTORY_PACKAGE` salt.
- * 2. Shim factory — plain CREATE2 (`CONTRACTS_SHIM_FACTORY_PACKAGE`). The
+ * 2. Shim factory (frozen artifact) — plain CREATE2
+ *    (`CONTRACTS_SHIM_FACTORY_PACKAGE`). The
  *    registry is EVM bytecode and cannot create a PVM contract itself, so it
  *    delegate-calls this to instantiate each name's shim.
  * 3. Registry implementation (EVM bytecode) — plain CREATE2
  *    (`CONTRACTS_REGISTRY_IMPL_PACKAGE`) with the shim factory as constructor
  *    arg; its address is irrelevant, upgrades go through `setCode`.
- * 4. Registry proxy (EIP-1967) — through the CREATE3 factory, so the registry
- *    address is a pure function of `(factory, salt)` and survives proxy
- *    bytecode or constructor changes.
+ * 4. Registry proxy (EIP-1967, frozen artifact) — through the CREATE3
+ *    factory, so the registry address is a pure function of `(factory, salt)`
+ *    and survives proxy bytecode or constructor changes.
  * 5. Resolver implementation (EVM bytecode) — plain CREATE2
  *    (`CONTRACTS_RESOLVER_IMPL_PACKAGE`).
  * 6. Resolver proxy (the same EIP-1967 blob) — through the CREATE3 factory
@@ -51,7 +53,7 @@ import { extractFoundryBytecode, hexToBytes } from "./solidity";
  *    the one compiled into the registry; never instantiated here.
  */
 
-/** The build outputs a registry deploy or upgrade reads. */
+/** The files a registry deploy or upgrade reads. */
 export interface RegistryArtifacts {
     /** Forge artifact of the registry implementation. */
     registryArtifactPath: string;
@@ -63,7 +65,11 @@ export interface RegistryArtifacts {
     shimFactoryPvmPath: string;
 }
 
-/** Where `pnpm build:registry` leaves them in a checkout rooted at `rootDir`. */
+/**
+ * Where they are in a checkout rooted at `rootDir`: `pnpm build:registry`
+ * writes the two forge artifacts, and the two blobs are frozen, committed
+ * files.
+ */
 export function registryArtifacts(rootDir: string): RegistryArtifacts {
     return {
         registryArtifactPath: resolve(
@@ -74,8 +80,14 @@ export function registryArtifacts(rootDir: string): RegistryArtifacts {
             rootDir,
             "src/contract/solidity/out/Resolver.sol/Resolver.json",
         ),
-        eip1967ProxyPvmPath: resolve(rootDir, "target/release/contract-eip1967-proxy.polkavm"),
-        shimFactoryPvmPath: resolve(rootDir, "target/release/contract-shim-factory.polkavm"),
+        eip1967ProxyPvmPath: resolve(
+            rootDir,
+            "src/contract/eip1967-proxy/artifacts/contract-eip1967-proxy.polkavm",
+        ),
+        shimFactoryPvmPath: resolve(
+            rootDir,
+            "src/contract/shim-factory/artifacts/contract-shim-factory.polkavm",
+        ),
     };
 }
 
@@ -880,8 +892,25 @@ if (import.meta.vitest) {
         });
     });
 
+    const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+
+    describe("registryArtifacts", () => {
+        test("the frozen proxy and shim factory blobs hash to their manifest entries", () => {
+            const { eip1967ProxyPvmPath, shimFactoryPvmPath } = registryArtifacts(repoRoot);
+            for (const path of [eip1967ProxyPvmPath, shimFactoryPvmPath]) {
+                const manifest = JSON.parse(
+                    readFileSync(resolve(dirname(path), "manifest.json"), "utf8"),
+                );
+                const bytes = readBlob(path);
+                expect(manifest[basename(path)]).toEqual({
+                    codeHash: keccakCodeHash(bytes),
+                    bytes: bytes.length,
+                });
+            }
+        });
+    });
+
     describe("predictRegistryDeploy", () => {
-        const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
         const fakeDeployer = {
             signer: { publicKey: new Uint8Array(32).fill(0x11) },
         } as unknown as ContractDeployer;
