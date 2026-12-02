@@ -69,6 +69,10 @@ contract Registry {
     error InvalidInitTarget();
     error InvalidShimFactory();
     error Reentrancy();
+    /// An initialization failed with no revert data.
+    error InitializationFailed();
+    /// The shim factory failed with no revert data.
+    error ShimCreationFailed();
 
     event Published(string indexed name, uint128 versionKey, address target);
     event ProxyCreated(string indexed name, address proxy);
@@ -277,6 +281,8 @@ contract Registry {
                     )
                 );
             if (!ok) {
+                // A PolkaVM contract that traps fails with no data.
+                if (reason.length == 0) revert InitializationFailed();
                 assembly {
                     revert(add(reason, 32), mload(reason))
                 }
@@ -426,6 +432,7 @@ contract Registry {
             abi.encodePacked(keccak256(bytes(contractName)), SHIM_CODE_HASH, abi.encode(address(_resolver())))
         );
         if (!ok) {
+            if (result.length == 0) revert ShimCreationFailed();
             assembly {
                 revert(add(result, 32), mload(result))
             }

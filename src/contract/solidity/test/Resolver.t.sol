@@ -378,6 +378,12 @@ contract ResolverTest is Test {
         asRegistry().publish(shim, V1_0_0, IMPL_1);
     }
 
+    function test_shim_failure_without_data_is_named() public {
+        ShimDouble(payable(shim)).revertWith("");
+        vm.expectRevert(Resolver.ShimCallFailed.selector);
+        asRegistry().publish(shim, V1_0_0, IMPL_1);
+    }
+
     // ─── Seal ────────────────────────────────────────────────────────────
 
     function test_seal_pins_the_shim_to_the_latest_version() public {

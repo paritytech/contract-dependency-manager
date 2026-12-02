@@ -3,7 +3,13 @@ pragma solidity 0.8.34;
 
 import {Registry} from "../src/Registry.sol";
 import {Resolver} from "../src/Resolver.sol";
-import {ReentrantShimDouble, ReentrantShimFactoryDouble, ShimDouble, ShimFactoryDouble} from "./Doubles.sol";
+import {
+    FailingShimFactoryDouble,
+    ReentrantShimDouble,
+    ReentrantShimFactoryDouble,
+    ShimDouble,
+    ShimFactoryDouble
+} from "./Doubles.sol";
 import {ResolverSpy} from "./RegistryDoubles.sol";
 import {Test, Vm} from "./Test.sol";
 
@@ -366,6 +372,22 @@ contract RegistryTest is Test {
         assertEq(registry.getContractCount(), 0);
     }
 
+    function test_publish_bubbles_the_shim_factory_revert() public {
+        factory = address(new FailingShimFactoryDouble(0xc0ffee00));
+        deployed(ALICE);
+
+        vm.expectRevert(bytes4(0xc0ffee00));
+        registry.publish(NAME, V1_0_0, ADDR_1, URI_1);
+    }
+
+    function test_publish_names_a_shim_factory_failure_without_data() public {
+        factory = address(new FailingShimFactoryDouble(0));
+        deployed(ALICE);
+
+        vm.expectRevert(Registry.ShimCreationFailed.selector);
+        registry.publish(NAME, V1_0_0, ADDR_1, URI_1);
+    }
+
     // ─── publishWithInit ─────────────────────────────────────────────────────
 
     function test_publish_with_init_first_publish_sends_from_zero_and_owner() public {
@@ -426,6 +448,29 @@ contract RegistryTest is Test {
         // Same ownership gate.
         vm.startPrank(BOB);
         vm.expectRevert(Registry.Unauthorized.selector);
+        registry.publishWithInit(NAME, V2_0_0, ADDR_2, URI_2, INIT_1);
+    }
+
+    /// `NAME` published by `ALICE` at `V1_0_0`, with a shim that fails every
+    /// initialization with `data`.
+    function deployedWithFailingInitialization(bytes memory data) private {
+        deployed(ALICE);
+        registry.publish(NAME, V1_0_0, ADDR_1, URI_1);
+        ShimDouble(payable(shimOf(NAME))).revertOn(bytes4(keccak256("callCode(address,bytes)")), data);
+    }
+
+    function test_publish_with_init_bubbles_the_initialization_revert() public {
+        bytes memory reason = hex"c0ffee";
+        deployedWithFailingInitialization(reason);
+
+        vm.expectRevert(reason);
+        registry.publishWithInit(NAME, V2_0_0, ADDR_2, URI_2, INIT_1);
+    }
+
+    function test_publish_with_init_names_an_initialization_failure_without_data() public {
+        deployedWithFailingInitialization("");
+
+        vm.expectRevert(Registry.InitializationFailed.selector);
         registry.publishWithInit(NAME, V2_0_0, ADDR_2, URI_2, INIT_1);
     }
 

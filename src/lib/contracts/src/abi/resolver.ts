@@ -194,6 +194,7 @@ const RESOLVER_ABI: ResolverAbiEntry[] = [
     { type: "error", name: "ContractFrozen", inputs: [] },
     { type: "error", name: "BadImplementation", inputs: [] },
     { type: "error", name: "NameSealed", inputs: [] },
+    { type: "error", name: "ShimCallFailed", inputs: [] },
 ];
 
 export const CONTRACT_RESOLVER_ABI: AbiEntry[] = RESOLVER_ABI;

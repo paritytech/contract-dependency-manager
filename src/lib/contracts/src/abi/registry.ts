@@ -393,6 +393,16 @@ const REGISTRY_ABI: RegistryAbiEntry[] = [
         inputs: [],
     },
     {
+        type: "error",
+        name: "InitializationFailed",
+        inputs: [],
+    },
+    {
+        type: "error",
+        name: "ShimCreationFailed",
+        inputs: [],
+    },
+    {
         type: "event",
         name: "Published",
         inputs: [

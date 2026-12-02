@@ -45,6 +45,8 @@ contract Resolver {
     error ContractFrozen();
     error BadImplementation();
     error NameSealed();
+    /// A shim rejected a write with no revert data.
+    error ShimCallFailed();
 
     bytes32 private constant IMPLEMENTATION_SLOT = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
     bytes32 private constant ADMIN_SLOT = 0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103;
@@ -265,11 +267,13 @@ contract Resolver {
     }
 
     /// `[MAGIC][0][selector][key word][implementation word]` to the shim
-    /// behind `proxy`, bubbling its revert unchanged.
+    /// behind `proxy`. Its revert bubbles unchanged; a failure with no data,
+    /// as when the shim traps, reverts `ShimCallFailed()`.
     function _callShim(address proxy, bytes4 selector, uint128 key, address implementation) private {
         (bool ok, bytes memory reason) =
             proxy.call(abi.encodePacked(MAGIC, uint128(0), selector, abi.encode(key, implementation)));
         if (!ok) {
+            if (reason.length == 0) revert ShimCallFailed();
             assembly {
                 revert(add(reason, 32), mload(reason))
             }
