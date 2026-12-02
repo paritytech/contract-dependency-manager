@@ -88,6 +88,7 @@ export {
     ContractDeployer,
     computeDeploySalt,
     chunkByWeight,
+    contractCodeHash,
     decodedErrorSignature,
     describeContractError,
     INSTANTIATE_WITH_CODE_STATIC_WEIGHT,

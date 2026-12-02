@@ -1,5 +1,14 @@
 # @dotdm/cli
 
+## 0.14.2
+
+### Patch Changes
+
+- c168de6: Read `Revive.AccountInfoOf` without the typed descriptors, so deploys work on a runtime whose account type has a variant the descriptors do not know (EIP-7702 delegated accounts). `contractCodeHash(client, address)` is exported.
+- Updated dependencies [c168de6]
+  - @parity/cdm-builder@6.0.2
+  - @parity/cdm-codegen@0.7.2
+
 ## 0.14.1
 
 ### Patch Changes

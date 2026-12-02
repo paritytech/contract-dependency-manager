@@ -25,7 +25,7 @@ import {
 // pure functions come straight from the source modules.
 import { CREATE3_FACTORY_ABI } from "@parity/cdm-builder/abi";
 import { CREATE3_CHILD_CODE_HASH, predictCreate3Address } from "../../src/create3";
-import { computeDeploySalt } from "../../src/deployer";
+import { computeDeploySalt, contractCodeHash } from "../../src/deployer";
 import { hexToBytes } from "../../src/solidity";
 import { connectPpn, deployRegistry, type PpnHandle, type DeployedRegistry } from "./harness";
 
@@ -90,10 +90,7 @@ describe("CREATE3 address derivation", () => {
     });
 
     test("the registry address is a real contract account", async () => {
-        const info = await chainClient.assetHub.query.Revive.AccountInfoOf.getValue(
-            deployed.address,
-            { at: "best" },
-        );
-        expect(info?.account_type.type).toBe("Contract");
+        const codeHash = await contractCodeHash(chainClient.raw.assetHub, deployed.address);
+        expect(codeHash).toMatch(/^0x[0-9a-f]{64}$/);
     });
 });
