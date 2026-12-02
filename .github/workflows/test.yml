@@ -129,6 +129,12 @@ jobs:
         name: E2E
         runs-on: parity-large
         timeout-minutes: 45
+        env:
+            # The local chain runs the Asset Hub runtime release that live
+            # Paseo runs. ppn's default is the latest release, which can be
+            # ahead of the published chain descriptors. Move this when Paseo
+            # upgrades.
+            PPN_RELEASES: individuality=paritytech/individuality-community@v0.3.4
         steps:
             - uses: actions/checkout@v4
             # actions/cache stores paths outside the workspace relative to it,
@@ -202,7 +208,7 @@ jobs:
                   path: |
                       ~/.ppn/bin
                       !~/.ppn/bin/.ipfs
-                  key: ppn-bin-${{ runner.os }}-parity-large-${{ steps.ppn-version.outputs.version }}
+                  key: ppn-bin-${{ runner.os }}-parity-large-${{ steps.ppn-version.outputs.version }}-${{ env.PPN_RELEASES }}
             # GitHub throttles anonymous release downloads; the default Actions
             # token lifts that.
             - name: Start ephemeral PPN

@@ -14,6 +14,10 @@
 //   ppn start --ephemeral   # throwaway network (what CI uses)
 //   ppn kill                # stop it
 //
+// CI starts it on the Asset Hub runtime release that live Paseo runs, by
+// setting `PPN_RELEASES` (see the E2E job in .github/workflows/test.yml); set
+// the same value locally, since ppn's default is the latest release.
+//
 // PPN serves Asset Hub on :10020, Bulletin on :10030, and the IPFS gateway
 // on :8080 — matching @parity/cdm-env's `local` preset. Override with
 // E2E_ASSETHUB_URL / E2E_BULLETIN_URL / E2E_IPFS_GATEWAY_URL.
